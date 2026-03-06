@@ -6,6 +6,11 @@ from dotenv import load_dotenv
 # Load env variables before importing local configs that rely on them
 load_dotenv()
 
+creds_json = os.environ.get("GOOGLE_CREDS_JSON")
+if creds_json and not os.path.exists("creds.json"):
+    with open("creds.json", "w", encoding="utf-8") as f:
+        f.write(creds_json)
+
 import pytz
 from datetime import datetime, timedelta
 
