@@ -413,13 +413,21 @@ def main():
     application.add_handler(CallbackQueryHandler(button_handler))
 
     # Web-service mode (webhook) for platforms like Render.
-    # Set USE_WEBHOOK=true and provide WEBHOOK_URL, e.g. https://your-app.onrender.com
-    use_webhook = _is_true(os.environ.get('USE_WEBHOOK'))
+    # Explicit toggle: USE_WEBHOOK=true
+    # Auto mode: if running on Render with PORT + RENDER_EXTERNAL_URL, webhook is enabled.
     base_url = os.environ.get('WEBHOOK_URL') or os.environ.get('RENDER_EXTERNAL_URL')
+    auto_webhook = bool(os.environ.get('PORT') and os.environ.get('RENDER_EXTERNAL_URL'))
+    on_render = bool(os.environ.get('RENDER') or os.environ.get('RENDER_SERVICE_ID') or os.environ.get('RENDER_INSTANCE_ID'))
+    use_webhook = _is_true(os.environ.get('USE_WEBHOOK')) or auto_webhook
+
+    # Safety: On Render web services, avoid falling back to polling accidentally.
+    if on_render and os.environ.get('PORT') and not use_webhook:
+        print("Detected Render web-service environment. Forcing webhook mode.")
+        use_webhook = True
 
     if use_webhook:
         if not base_url:
-            print("USE_WEBHOOK is enabled but WEBHOOK_URL/RENDER_EXTERNAL_URL is missing.")
+            print("Webhook mode is enabled but WEBHOOK_URL/RENDER_EXTERNAL_URL is missing.")
             return
 
         port = int(os.environ.get('PORT', '10000'))
