@@ -25,6 +25,10 @@ TOKEN = os.environ.get('BOT_TOKEN')
 TZ = pytz.timezone('Africa/Addis_Ababa')
 
 
+def _is_true(value: str) -> bool:
+    return str(value or '').strip().lower() in {'1', 'true', 'yes', 'on'}
+
+
 def main_menu_keyboard():
     return InlineKeyboardMarkup(
         [
@@ -403,7 +407,34 @@ def main():
     application.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), handle_text))
     application.add_handler(CallbackQueryHandler(button_handler))
 
-    application.run_polling()
+    # Web-service mode (webhook) for platforms like Render.
+    # Set USE_WEBHOOK=true and provide WEBHOOK_URL, e.g. https://your-app.onrender.com
+    use_webhook = _is_true(os.environ.get('USE_WEBHOOK'))
+    base_url = os.environ.get('WEBHOOK_URL') or os.environ.get('RENDER_EXTERNAL_URL')
+
+    if use_webhook:
+        if not base_url:
+            print("USE_WEBHOOK is enabled but WEBHOOK_URL/RENDER_EXTERNAL_URL is missing.")
+            return
+
+        port = int(os.environ.get('PORT', '10000'))
+        webhook_path = os.environ.get('WEBHOOK_PATH', TOKEN)
+        webhook_url = f"{base_url.rstrip('/')}/{webhook_path}"
+
+        print(f"Starting webhook server on 0.0.0.0:{port}")
+        print(f"Webhook URL: {webhook_url}")
+
+        application.run_webhook(
+            listen='0.0.0.0',
+            port=port,
+            url_path=webhook_path,
+            webhook_url=webhook_url,
+            drop_pending_updates=True,
+        )
+        return
+
+    print("Starting polling mode...")
+    application.run_polling(drop_pending_updates=True)
 
 if __name__ == '__main__':
     main()
